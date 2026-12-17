@@ -9,6 +9,7 @@
 // fall back to the device's default fonts.
 
 import { SHAPES, SHAPE_ORDER, type ShapeType } from '../data/shapes.ts';
+import { isHomeScreenApp, type ShareWords } from './homeScreen.ts';
 import { keyIcon } from './shapes.ts';
 import { canvasMeasure, fontsReady } from './textWrap.ts';
 import caprasimo400 from '@fontsource/caprasimo/files/caprasimo-latin-400-normal.woff2?url';
@@ -49,7 +50,7 @@ async function toDataUrl(url: string): Promise<string> {
 
 // Fetched on the first copy, then reused.
 let fontFaceCss: Promise<string> | null = null;
-function embeddedFontFaces(): Promise<string> {
+export function embeddedFontFaces(): Promise<string> {
   fontFaceCss ??= Promise.all(FONTS.map(async (f) =>
     `@font-face{font-family:'${f.family}';font-style:normal;font-weight:${f.weight};unicode-range:${f.range};` +
     `src:url(${await toDataUrl(f.url)}) format('woff2');}`,
@@ -140,10 +141,25 @@ function canvasToBlob(canvas: HTMLCanvasElement): Promise<Blob> {
   });
 }
 
+export type Delivered = 'copied' | 'downloaded' | 'shared' | 'cancelled';
+
 /** Clipboard image writes aren't universally reliable (older browsers, and
  *  Safari can be fussy about timing) — if it fails or isn't supported, fall
- *  back to a plain file download rather than silently doing nothing. */
-async function deliver(blob: Blob, filename: string): Promise<'copied' | 'downloaded'> {
+ *  back to a plain file download rather than silently doing nothing. In the
+ *  Home Screen version, with `words`, the picture goes to the phone's share
+ *  sheet instead (December 17th 2026). */
+async function deliver(blob: Blob, filename: string, words?: ShareWords): Promise<Delivered> {
+  if (words && isHomeScreenApp()) {
+    const file = new File([blob], filename, { type: 'image/png' });
+    if (navigator.canShare?.({ files: [file] })) {
+      try {
+        await navigator.share({ files: [file], ...words });
+        return 'shared';
+      } catch (e) {
+        if ((e as Error).name === 'AbortError') return 'cancelled';
+      }
+    }
+  }
   try {
     if (typeof ClipboardItem !== 'undefined' && navigator.clipboard && 'write' in navigator.clipboard) {
       await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]);
@@ -177,8 +193,8 @@ const MAX_SIDE = 16_000;
 /** Draws the chart's own SVG (plus name and key) to a PNG and puts it on the
  *  clipboard — the clipboard only takes raster images, not vector markup. */
 export async function copyChartImage(
-  chartSvg: SVGSVGElement, title: string, types: ShapeType[], filename: string,
-): Promise<'copied' | 'downloaded'> {
+  chartSvg: SVGSVGElement, title: string, types: ShapeType[], filename: string, words?: ShareWords,
+): Promise<Delivered> {
   await fontsReady([TITLE_FONT, KEY_FONT]);
   const { svg, width, height } = buildImageSvg(chartSvg, title, types, await embeddedFontFaces(), canvasMeasure());
   const scale = Math.min(2, Math.sqrt(MAX_PIXELS / (width * height)), MAX_SIDE / Math.max(width, height));
@@ -199,7 +215,7 @@ export async function copyChartImage(
     ctx.fillStyle = BG;
     ctx.fillRect(0, 0, canvas.width, canvas.height);
     ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-    return await deliver(await canvasToBlob(canvas), filename);
+    return await deliver(await canvasToBlob(canvas), filename, words);
   } finally {
     URL.revokeObjectURL(url);
   }

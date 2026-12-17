@@ -4,7 +4,8 @@ import { useApp } from '../state/store.tsx';
 import { focusItemText } from '../lib/focus.ts';
 import { nextOpenSlot, summary } from '../lib/chartOps.ts';
 import { MAX_NAME } from '../data/charts.ts';
-import { copyChartImage, slug } from '../lib/exportImage.ts';
+import { copyChartImage, embeddedFontFaces, slug, type Delivered } from '../lib/exportImage.ts';
+import { isHomeScreenApp } from '../lib/homeScreen.ts';
 import { printScreen } from '../lib/print.ts';
 import { numberWord } from '../lib/words.ts';
 import { IconFullScreen, IconPlus, IconPrint } from '../lib/icons.tsx';
@@ -19,7 +20,13 @@ import { useIsNarrow } from '../lib/responsive.ts';
 export function EditorHeader({ mode }: { mode: 'list' | 'chart' }) {
   const { chart, renameChart, setScreen, addItem, clearItems, chartWide, setChartFull } = useApp();
   const nameInput = useRef<HTMLTextAreaElement | null>(null);
-  const [imageStatus, setImageStatus] = useState<'idle' | 'copied' | 'downloaded' | 'failed'>('idle');
+  const [imageStatus, setImageStatus] = useState<'idle' | Delivered | 'failed'>('idle');
+  // The Home Screen version can't print, so Print is hidden there and "Copy image" becomes "Share image", which opens
+  // the phone's share sheet (it can print, save or send the picture) (John, December 17th 2026).
+  const homeScreen = isHomeScreenApp();
+  // Fetch the fonts for the picture ahead, so a tap on Share image reaches the share sheet quickly (a phone only
+  // opens it soon after a tap).
+  useEffect(() => { if (homeScreen) void embeddedFontFaces(); }, [homeScreen]);
   // A smaller name on a phone, so the chart isn't pushed halfway down (fresh look 5.3).
   const isNarrow = useIsNarrow(720);
 
@@ -55,7 +62,10 @@ export function EditorHeader({ mode }: { mode: 'list' | 'chart' }) {
     if (!svg) return;
     try {
       const types = [...new Set(chart.items.map((it) => it.type))];
-      setImageStatus(await copyChartImage(svg, chart.name, types, `${slug(chart.name)}.png`));
+      const name = chart.name.trim() || 'Untitled';
+      const words = { title: `Flowcharter: ${name}`, text: `${name}, a flowchart made with Flowcharter.`, url: `${location.origin}/` };
+      const result = await copyChartImage(svg, chart.name, types, `${slug(chart.name)}.png`, words);
+      setImageStatus(result === 'shared' || result === 'cancelled' ? 'idle' : result);
       setTimeout(() => setImageStatus('idle'), 1500);
     } catch (err) {
       console.error('Flowcharter could not make the image', err);
@@ -96,9 +106,11 @@ export function EditorHeader({ mode }: { mode: 'list' | 'chart' }) {
         ))}
       </div>
       <div className="editor-actions">
-        <button className="btn btn-ghost" onClick={() => printScreen(mode === 'chart')} style={{ color: 'var(--color-accent-700)' }}>
-          <IconPrint size={15} />Print
-        </button>
+        {!homeScreen && (
+          <button className="btn btn-ghost" onClick={() => printScreen(mode === 'chart')} style={{ color: 'var(--color-accent-700)' }}>
+            <IconPrint size={15} />Print
+          </button>
+        )}
         {mode === 'list' && (
           <>
             <button className="btn btn-ghost" onClick={addAndFocus} style={{ color: 'var(--color-accent-700)' }}>
@@ -130,7 +142,7 @@ export function EditorHeader({ mode }: { mode: 'list' | 'chart' }) {
             className="btn btn-secondary"
             style={{ padding: '8px 16px', fontSize: '13.5px', whiteSpace: 'nowrap' }}
           >
-            {imageStatus === 'copied' ? 'Copied!' : imageStatus === 'downloaded' ? 'Downloaded' : imageStatus === 'failed' ? "Couldn't copy" : 'Copy image'}
+            {imageStatus === 'copied' ? 'Copied!' : imageStatus === 'downloaded' ? 'Downloaded' : imageStatus === 'failed' ? (homeScreen ? "Couldn't share" : "Couldn't copy") : homeScreen ? 'Share image' : 'Copy image'}
           </button>
           {/* On a phone or other touch screen, when the chart is too wide to fit:
               see it all at once (fresh look 5.2; tablets added 2026-10-22). */}

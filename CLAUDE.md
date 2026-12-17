@@ -1349,3 +1349,17 @@ dark page `#24211e`, no errors, no sideways scroll. **Couldn't check:** a real p
 
 From clockwheel: §2 now records the darker dark page (`#24211e`), the card shadow, raised panels
 `#403b35` with `#ea9862` accents, and coloured state edges. No app code changed.
+
+### December 17th 2026 — the Home Screen version shares instead of printing (branch `claude/charming-carson-oz9z09`, merged the same day; Claude Code)
+
+From Lightreader (John): a Home Screen app has no printing, so Print did nothing there. John agreed, and said to merge
+when happy: in the Home Screen version only (`isHomeScreenApp()`, new `src/lib/homeScreen.ts`: `display-mode:
+standalone` or Safari's `navigator.standalone`), Print is hidden on the List and the Chart, and on the Chart "Copy
+image" becomes "Share image", which opens the phone's share sheet (it can print, save or send the picture).
+`deliver()` in `exportImage.ts` shares when given words and in the Home Screen version, else copies or downloads as
+before. Words (drafts for John): "Backup newsreader, a flowchart made with Flowcharter.", title "Flowcharter: Backup
+newsreader", link flowcharter.baish.net. The picture's fonts are fetched ahead in the Home Screen version, so the
+share sheet opens soon after the tap. Safari and computers unchanged. **Verified:** tsc, lint (the two known
+warnings), checks 34 + 12, build; Chromium at 390px with touch, the Home Screen mode faked and the share sheet
+replaced by a recorder: List has Add item and Clear only, Chart has Share image, which shares the picture and words;
+Safari mode at 390px and 1200px unchanged; no errors, no sideways scroll. **Couldn't check:** a real iPhone.
