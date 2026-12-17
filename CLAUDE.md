@@ -1363,3 +1363,5 @@ share sheet opens soon after the tap. Safari and computers unchanged. **Verified
 warnings), checks 34 + 12, build; Chromium at 390px with touch, the Home Screen mode faked and the share sheet
 replaced by a recorder: List has Add item and Clear only, Chart has Share image, which shares the picture and words;
 Safari mode at 390px and 1200px unchanged; no errors, no sideways scroll. **Couldn't check:** a real iPhone.
+
+Then the branch was deleted with "Delete merged branches" (trial run first, then the real run); `main` is the only branch.
